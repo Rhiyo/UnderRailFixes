@@ -27,7 +27,7 @@ else
     unset SteamAppId SteamGameId SteamOverlayGameId SteamClientLaunch STEAM_COMPAT_APP_ID
     export PROTONFIXES_DISABLE=1     # GE-Proton's fixes look the game up by app id (UnderRail needs none)
 fi
-export STEAM_COMPAT_DATA_PATH="$TEST_PFX" WINEDEBUG=-all
+export STEAM_COMPAT_DATA_PATH="$TEST_PFX" WINEDEBUG="${WINEDEBUG:--all}"     # WINEDEBUG=+keyboard,... launch.sh: Wine debug output into game.log
 # Wine processes (wineserver included) running in this run's prefix: only ours, whatever exe they run.
 prefix_pids() {
     local p
