@@ -42,6 +42,8 @@ scrolls above Accept/Cancel (TabScroll); long or low dropdowns open upwards (Und
 
 Goal was "drop in, no launch options, delete to remove". Under Proton every no-patch route fails:
 - Proxy DLLs (version/dinput8/winmm): need `WINEDLLOVERRIDES`. The exe only imports mscoree.
+  (Not true for `mscoree.dll` itself: Wine loads the game folder's copy with no override, measured Nov 30 2026.
+  UnderRailWorks starts that way: its Mod Installation Method, in ~/UnderRailWorks/AGENTS.md.)
 - `underrail.exe.config` `appDomainManager*` and `APPDOMAIN_MANAGER_*` env vars: ignored by Mono and by Wine Mono (tested).
 - Image File Execution Options `Debugger`: ignored by Wine (tested).
 - `dllmap` on the game's native `SteamHelper.dll`: Steam-only, and first called after the loading screen is up.
