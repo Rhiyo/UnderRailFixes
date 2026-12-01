@@ -28,18 +28,35 @@ The rules and the reasons for them are in `API-RULES.md` (repo root). These are 
   they're game-wide (the `GAME_WIDE` list in `tools/apidoc/apidoc.py`).
 - Search the whole API for the name you picked (`grep -w Name build/api-docs.txt`). The same word must not mean
   something else elsewhere.
-- An event: one argument object (a Works class; `Cancellable` if it can be vetoed), `Hook<T>`, named `-ing` (before,
-  can cancel) or `-ed` (after), without its area's name in it.
+- An event: `Hook<Action<T>>` with one argument object T (`Cancellable` if it can be vetoed), named `-ing` (before,
+  can cancel) or `-ed` (after), without its area's name in it. Why one object: a class can gain fields later without
+  touching any mod, while a delegate's parameters (`Action<string, bool>`) can never change without breaking every
+  mod that handles it.
+  - T is a new class made for the event (`XxxChange`, `XxxStart`...), never an entity the API uses elsewhere
+    (`Character`, `Item`, `UiElement`, a widget, a config): wrap it (`CombatTurn { Character }`). The build checks
+    that T appears nowhere in the API but in handlers and other argument classes.
+  - No delegate type of its own, no `ref`/`out`, no returned value to change something: a settable property on T
+    (`LayerTint.Color`). `Func<T, R>` only for a `ReplaceHook` (`Func<T, bool>`) or a "first answer" hook, and its
+    comment says what the handler returns (the build checks for "return").
+  - Called per frame or per layer: reuse one T (as `LayerStart`, `LayerTint`), loop over `hook.Snapshot` without a
+    closure, and say "don't keep it" in T's comment.
+- Every event was converted to this (Dec 1 2026): the [loose-events], [func-hooks] and [entity-args] sections of
+  tools/apidoc/exceptions.txt stay empty and nothing is added to them.
 - A new type: add it to one area in `tools/site/areas.txt`.
-- `[Preview("...why...")]` while it has one user.
+- It is **experimental**: no attribute. Never mark a new member `[Stable]` (that's step 7, much later).
 
 ## 3. Write it
 
 - Raise events through the hook (`Area.Event.Run(h => h(args))`, after an `.Any` check when building the arguments
   costs something). Never use a C# `event`.
-- A rename or move: the new member, plus an `[Obsolete("Moved: Area.New")]` property returning it at the old name.
-  Then update every use in the repo, comments and docs included:
-  `git grep -nw OldName -- '*.cs' '*.md'`.
+- A rename or move of an **experimental** member (anything without `[Stable]`): outright, no forwarder. Update every
+  use in the repo, comments and docs included (`git grep -nw OldName -- '*.cs' '*.md'`), and add a line to
+  CHANGELOG.md under "Unreleased" (Changed or Removed: old name -> new name). Works refuses a mod that still uses the
+  old name, by name.
+- A rename or move of a **stable** member: the new member (experimental), and the old one kept, still `[Stable]`,
+  as an `[Obsolete("Use Area.New")]` forwarder (a property returning the new member, or a method calling it). The
+  build fails if a stable member disappears or changes (api/UnderRailWorks.api.txt). Changelog: Changed, with the
+  old name marked obsolete.
 
 ## 4. Its comment, from the code
 
@@ -53,13 +70,17 @@ The rules and the reasons for them are in `API-RULES.md` (repo root). These are 
 ## 5. Build and check
 
 - `./build.sh`. The API rules check fails the build on: a member or type without a description, an event in
-  `GameEvents` that isn't game-wide, an event without an argument object, a type in no area. Fix what it reports.
+  `GameEvents` that isn't game-wide, a hook whose handler isn't `Action<T>` / documented `Func<T, R>` with T an
+  argument class made for events, a type in no area. Fix what it reports.
   Don't add to `tools/apidoc/exceptions.txt`: that list is only for parts from before the rules. When the build
   says an exception was fixed, delete its line.
 - No CS0618 (obsolete) warnings from the repo's own mods.
 - Read your members in the regenerated `docs/API.md`, as a modder would.
 - A behaviour change: run the test that covers it (the `run-underrail` skill; `tools/smoketest/*.sh`), or add a
   `wt.*` command to WorksTest and a check to a smoke test.
+- A new or changed Harmony patch on the game: it must do nothing while no mod uses its API (return at once while its
+  hook has no handler; Works' own handler added only once a mod uses the intent-level member). List it in
+  `tools/smoketest/passthrough-patches.txt` with the reason, from its code, and run `tools/smoketest/passthrough.sh`.
 - Add an example to the cookbook (`tools/cookbook/Cookbook.cs`) when it's something modders will look for.
 
 ## 6. The docs go with it
@@ -72,13 +93,36 @@ The rules and the reasons for them are in `API-RULES.md` (repo root). These are 
 - Pushing `main` deploys the site (rhiyo.github.io/UnderRailWorks, the Docs workflow). Pushing still needs the
   user's go-ahead. `release.sh` refuses to release while the generated pages don't match the code.
 
+## 7. Promoting a member to stable (rare; a decision for the owner)
+
+A member becomes stable one at a time, when it has been used reliably by mods over time (docs/Versioning.md). The
+test, provisional:
+
+- **It has a test that really runs**: a `wt.*` command in tools/testmods/WorksTest that uses it and that a smoke
+  script in tools/smoketest runs and checks. `build/api-coverage.txt` lists it under "Exercised by the tests" only
+  then (tools/apicheck/ApiUse.cs counts test-mod code that a test run reaches, not mentions).
+- At least one released mod has used it across two or more Works releases with no change to its signature or meaning.
+- Nobody has an open complaint about its shape.
+
+Then:
+
+- Mark it `[Stable("<the next release>")]` (on the property or event itself for those). Its type must be stable too,
+  and every Works type in its signature (the build fails otherwise: promote those first, or wait).
+- CHANGELOG.md, under "Unreleased": "Promoted to stable: Area.Member".
+- `./build.sh`: the reference shows "Stable since"; `build/api-coverage.txt` must not list it under "Stable members
+  without a test that runs" (release.sh refuses the release otherwise).
+- From the next release on it is in `api/UnderRailWorks.api.txt`: renaming or changing it means an `[Obsolete]`
+  forwarder (step 3), kept for the time docs/Versioning.md says.
+
 ## Before a release: the design review
 
-Run an independent review of the whole API, not only the diff:
+Run an independent review of the whole API, not only the diff (the whole-project review before a release is the
+`works-review` skill; this is its API part):
 
 - Spawn a reviewer agent with `docs/API.md`, `API-RULES.md` and `src/Runtime`. Ask it for duplicates (two ways to
   do one thing), members in the wrong class, names that clash with other names, events with loose arguments, and
   comments that don't describe their code (have it check each against the code, not judge it as prose).
 - Give it the code, not your summary of what changed, so its read isn't anchored on yours.
 - Verify each finding against the code before acting on it, and present the list to the user before changing the
-  API. Then fix the ones they agree to, or record why one stays in TODO.md.
+  API. Then fix the ones they agree to, or record why one stays in DECISIONS.md (one line, dated, with the
+  reason).
