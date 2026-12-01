@@ -5,8 +5,13 @@ description: Run UnderRail with the current UnderRailWorks build headless (no wi
 
 # Running and driving UnderRail
 
+**Linux only.** Everything here needs Proton, gamescope's headless backend and PipeWire/PulseAudio (the muter). There
+is no Windows equivalent yet: on Windows start the game yourself from Steam with Works installed and test by hand,
+and say in your report what you couldn't run this way. How many runs a task may use, and which: the `works-test`
+skill (drafts vs finished work, `tools/smoketest/affected.sh`, the game-run budget).
+
 Everything is in `scripts/` next to this file (`<repo>/.claude/skills/run-underrail/scripts/`, tracked in git like
-the rest of the repo). **Call the scripts by absolute path** (`/home/<you>/UnderRailWorks/.claude/...`): launch.sh
+the rest of the repo). **Call the scripts by absolute path** (`/path/to/UnderRailWorks/.claude/...`): launch.sh
 starts the muter from its own folder, and a relative path once left it out. The smoke tests (`tools/smoketest/*.sh`,
 the `works-test` skill) use these scripts too. Paths below use the defaults in `common.sh` (Steam in
 `~/.local/share/Steam`, test files in `~`, cache in `~/.cache/underrail-test`); override them there or in the
@@ -20,7 +25,7 @@ Needs: Steam with the game and a Proton (the one the game's prefix last ran with
 Runs are **not connected to Steam** by default (an empty client folder for Proton, no app id, GE's protonfixes off):
 Steam doesn't show the user as playing and the game runs as its no-Steam build does. Set `WITH_STEAM=1` only to test
 Steam integration (achievements, the Steam helper; `tools/smoketest/steam.sh` is that check, with Steam running).
-Never `WITH_SOUND=1` unless the owner asks to hear a run.
+Never `WITH_SOUND=1` unless the maintainer asks to hear a run.
 
 It runs a **test copy** of the game in a **fresh, throwaway Proton prefix** (never the player's real saves, config.dat
 or their running game) in **headless gamescope**:
@@ -102,7 +107,7 @@ bug only showed with several keyhole characters on a 5120-wide screen; the defau
    anything width-dependent change with it. Their monitor size is in the ini (`Width`/`Height`, or `native`) and the
    log's "added WxH" lines.
 4. **The place**: ask them to quicksave (F5) where it happens, then `--save quicksave` and Resume Last Saved. A
-   screenshot of it (`~/Pictures/Screenshots`, newest file) shows what to look for.
+   screenshot of it (ask them for it, or where their screenshots are saved) shows what to look for.
 5. **The same spot and moment**: go where their screenshot was taken (not just the save's start) and do what they did
    (walking, standing, a fight). Compare the same spot with the fix's switch off **before** calling a difference a
    bug: the game has its own darkening (shadow rectangles, lighting) that looks like an artifact in a crop.
