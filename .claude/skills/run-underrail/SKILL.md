@@ -1,19 +1,27 @@
 ---
 name: run-underrail
-description: Run UnderRail (with the current UnderRailFixes build) headless (no window, no focus, silent) in gamescope and drive it yourself - launch, screenshots, mouse clicks, hovering, keys, mouse wheel - to test a change in game without the user. Use when asked to run, test, check or screenshot the game, start a new game / create a character, go through dialogue, see a fix working in game, or check whether a graphics driver (OpenGL, Vulkan, D3D11 via FNA3D_FORCE_DRIVER) renders correctly.
+description: Run UnderRail with the current UnderRailWorks build headless (no window, no focus, muted, no Steam) in gamescope and drive it yourself - launch, screenshots, mouse clicks, hovering, keys, mouse wheel - to test a change in game without the user. Use when asked to run, test, check or screenshot the game, start a new game / create a character, go through dialogue, see a fix working in game, or check whether a graphics driver (OpenGL, Vulkan, D3D11 via FNA3D_FORCE_DRIVER) renders correctly.
 ---
 
 # Running and driving UnderRail
 
-Everything is in `scripts/` next to this file (`<repo>/.claude/skills/run-underrail/scripts/` in the main checkout;
-the skill isn't tracked by git, so a git worktree doesn't have it). Paths below use the defaults in `common.sh`
-(Steam in `~/.local/share/Steam`, test files in `~`, cache in `~/.cache/underrail-test`); override them there or
-in the environment (`STEAM`, `STEAM_GAME`, `TEST_GAME`, `BASE_PFX`, `CACHE`, `PROTON`) on another machine.
-Needs: Steam with the game and a Proton (the one the game's prefix last ran with is found automatically),
+Everything is in `scripts/` next to this file (`<repo>/.claude/skills/run-underrail/scripts/`, tracked in git like
+the rest of the repo). **Call the scripts by absolute path** (`/home/<you>/UnderRailWorks/.claude/...`): launch.sh
+starts the muter from its own folder, and a relative path once left it out. The smoke tests (`tools/smoketest/*.sh`,
+the `works-test` skill) use these scripts too. Paths below use the defaults in `common.sh` (Steam in
+`~/.local/share/Steam`, test files in `~`, cache in `~/.cache/underrail-test`); override them there or in the
+environment (`STEAM`, `STEAM_GAME`, `TEST_GAME`, `BASE_PFX`, `CACHE`, `PROTON`) on another machine. **On another
+machine, first:** the game installed through Steam and started once with Proton (the base prefix is copied from its
+prefix), the tools below installed, then `setup.sh`.
+
+Needs: Steam with the game and a Proton (the one the game's prefix last ran with is found automatically), gamescope
+(headless backend), PipeWire/`pactl`, `mcs` (Mono), ImageMagick `magick`, Python 3 with numpy.
+
 Runs are **not connected to Steam** by default (an empty client folder for Proton, no app id, GE's protonfixes off):
 Steam doesn't show the user as playing and the game runs as its no-Steam build does. Set `WITH_STEAM=1` only to test
-Steam integration (achievements, the Steam helper).
-gamescope (headless backend), PipeWire/`pactl`, `mcs` (Mono), ImageMagick `magick`, Python 3 with numpy.
+Steam integration (achievements, the Steam helper; `tools/smoketest/steam.sh` is that check, with Steam running).
+Never `WITH_SOUND=1` unless the owner asks to hear a run.
+
 It runs a **test copy** of the game in a **fresh, throwaway Proton prefix** (never the player's real saves, config.dat
 or their running game) in **headless gamescope**:
 - **Fresh every launch**: each `launch.sh` copies a clean base prefix (no config.dat, no saves) and `stop.sh` deletes
@@ -84,7 +92,8 @@ before theorising or changing code. A test with default settings can look fine w
 bug only showed with several keyhole characters on a 5120-wide screen; the default ini had one, and the test
 "passed").
 
-1. **Their mod settings**: copy `$STEAM_GAME/UnderrailFix.ini` over `$TEST_GAME/UnderrailFix.ini` and set `Log=1`.
+1. **Their mod settings**: copy `$STEAM_GAME/UnderRailWorks/UnderRailWorks.ini` over `$TEST_GAME/UnderRailWorks/UnderRailWorks.ini`
+   (and the mods' `UnderRailWorks/config/<mod id>.ini` the bug concerns) and set `Log=debug`.
    Read it: the player may have changed settings since (they test things themselves), so ask if it doesn't match
    what they describe. The test copy's ini is shared by every run: put the defaults back afterwards if other sessions
    test from it.
@@ -132,7 +141,7 @@ headless, any size works and the game's native resolution is exactly W x H. Scal
 ## Coordinates
 
 With `launch.sh`, **game pixels = screenshot pixels (at 100%) = input coordinates**. From a scaled shot, multiply by
-100/SCALE (x2 for 50%). The test copy's `UnderrailFix.ini` is created with defaults on first launch (resolution
+100/SCALE (x2 for 50%). The test copy's `UnderRailWorks/UnderRailWorks.ini` is created with defaults on first launch (resolution
 `native` = the W x H screen). Don't change the player's own ini in the Steam folder.
 
 ## Input (`inp.sh`)
@@ -203,7 +212,7 @@ New Game (960, 335) · Resume Last Saved (960, 395) · Load Game (960, 455) · O
 Record the coordinates of each page here once you've worked them out, so the next run doesn't have to.
 
 Worked out at **2560x1440** only (an earlier run with the player's config.dat). They **don't simply halve** for
-1280x720: the game picks a hand-made interface size by resolution (Small at heights <= 800, see AGENTS.md), so at
+1280x720: the game picks a hand-made interface size by resolution (Small at heights <= 800, see docs/internal/game-internals.md), so at
 720 the layout differs. Use them as a guide to what each page asks for, and record the 1280x720 positions here once
 measured:
 - Main menu: New Game (1920, 864) · Options (1920, 1134). Options tabs: Video (786, 206); Video's Shader dropdown
@@ -278,17 +287,18 @@ seams between floor-tile rows in other areas, like Vulkan; D3D11 doesn't. Before
 ## Testing another build (stock game, an experiment)
 
 The default test copy is whatever the Steam folder holds at `setup.sh` time. Check what that is before testing:
-Works is installed by the **Mod Installation Method** (AGENTS.md): `underrail.exe` stays stock, the three start files
+Works is installed by the **Mod Installation Method** (docs/internal/install-method.md): `underrail.exe` stays stock, the three start files
 (`underrail.exe.config`, `UnderRailWorks.Start.dll`, `mscoree.dll`) sit next to it and start the launcher, which
-builds the patched game into `UnderRailWorks.cache`. An `underrail.exe.backup` means an older install (1.x, or Works
+builds the patched game into `UnderRailWorks/UnderRailWorks.cache`; everything else of Works' (and its ini, logs and the
+mods' settings in `config/`) is in the `UnderRailWorks` folder. An `underrail.exe.backup` means an older install (1.x, or Works
 before Nov 30 2026) that the patcher hasn't switched yet. The player or Steam may have changed it since. For
 anything else, make your own folder and pass `TEST_GAME=<folder>` to **every** script call (the game is found by
 its run's prefix, so any folder name works):
 
 - **Stock game** (e.g. "is this a mod bug or the game's?"): copy the Steam folder's files except `data`, which you
-  symlink. **Leave out the start files** (`mscoree.dll` alone would start Works, or show "isn't installed" without
+  symlink. **Leave out the start files and the `UnderRailWorks` folder** (`mscoree.dll` alone would start Works, or show "isn't installed" without
   the launcher) and Works' own files. If there are `.backup` files, put them back over `underrail.exe` and the
-  `sfmlnet-*.dll`s. Check the exe's MD5 against the stock one in AGENTS.md. Stock under Proton runs on Wine Mono's
+  `sfmlnet-*.dll`s. Check the exe's MD5 against the stock one in docs/internal/game-internals.md. Stock under Proton runs on Wine Mono's
   own 32-bit FNA/FNA3D, not Works'.
 - **Your own build** (e.g. from a worktree): `tools/smoketest/gamecopy.sh` makes one (source it as smoke.sh does,
   with `GAME`/`DIST`/`MODS` set; `gamecopy <folder>`: a stock copy, `dist/` copied in, the patcher run to build the
@@ -303,8 +313,8 @@ variables, e.g. RADV's `radv_disable_trunc_coord=true`), and any switch an exper
 `Environment.GetEnvironmentVariable`. That makes A/B tests cheap: the same build, two runs, one variable apart.
 
 **Worktree-isolated sessions**: when the session is isolated in a git worktree, its Bash guard refuses to run
-scripts (`bash file.sh`, `$S/launch.sh`), and the skill isn't in the worktree anyway. Build in the worktree, then
-leave it (ExitWorktree, keep) to run the game, using the built `dist/` from the worktree's path.
+scripts (`bash file.sh`, `$S/launch.sh`). Build in the worktree, then leave it (ExitWorktree, keep) to run the game,
+using the built `dist/` from the worktree's path.
 
 ## Going deeper: FNA3D traces and minimal test programs
 
